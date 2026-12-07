@@ -641,7 +641,7 @@ function updateWindowTitleWithTimer(running, seconds, mode, countdownTime) {
   const latencyStr = lastKnownLatency != null ? `${lastKnownLatency}ms` : '—ms';
   let title = baseWindowTitle;
   if (totalPlayerCount != null) {
-    title += `  |  ${totalPlayerCount} players (LostCityLabs)!`;
+    title += `  |  ${totalPlayerCount} players (LostCityLabs)`;
   }
   title += `  |  ${worldTitle}  |  ${latencyStr}`;
   if (running) {
