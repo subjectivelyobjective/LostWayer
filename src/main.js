@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, dialog, shell, globalShortcut, safeStorage } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, dialog, shell, globalShortcut, safeStorage } = require('electron');
 
 const log = require('electron-log');
 const path = require('path');
@@ -69,7 +69,7 @@ log.transports.file.level = 'info';
 
 const settingsPath = path.join(process.env.APPDATA || process.env.HOME || '.', '.lostcitylabsclient-settings.json');
 let appSettings = {
-  mainWindow: { width: 1100, height: 920, x: null, y: null },
+  mainWindow: { width: 2000, height: 1400, x: null, y: null },
   zoomFactor: 1, tabZoom: {}, externalZoom: {},
   lastWorld: { url: 'https://www.lostcitylabs.com/play/world-1/', title: 'World 1' },
   currentWorld: 'World 1',
@@ -665,10 +665,21 @@ let primaryViews = [];
 let navView;
 let soundManagerWindow = null, notesWindow = null;
 
+const defaultLostcityWorldUrl = 'https://2004.lostcity.rs/client?world=2&detail=high&method=0';
+const defaultLostcityWorldTitle = 'LostCity (World 2)';
+
 const defaultWorldUrl = 'https://www.lostcitylabs.com/play/world-1/';
 const defaultWorldTitle = 'World 1';
-let tabs = [{ id: 'main', url: defaultWorldUrl, title: defaultWorldTitle }];
-let tabByUrl = new Map([[defaultWorldUrl, 'main']]);
+let tabs = [
+  { id: 'main', url: defaultWorldUrl, title: defaultWorldTitle },
+  { id: 'lostcity', url: defaultLostcityWorldUrl, title: defaultLostcityWorldTitle }
+];
+let tabByUrl = new Map(
+  [
+    [ defaultWorldUrl, 'main' ],
+    [ defaultLostcityWorldUrl, 'lostcity' ]
+  ]
+);
 let externalWindowsByUrl = new Map();
 let currentTab = 'main';
 
@@ -811,7 +822,8 @@ app.whenReady().then(() => {
     "app": app,
     "log": log,
     "appSettings": appSettings,
-    "window": mainWindow,
+    //"window": mainWindow,
+    "gameView": null,
     "appConfigPath": settingsPath,
   };
   let lostway = new LostWay(lostwayerDeps);
@@ -1230,15 +1242,25 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
   startWorldStatusInterval();
   startPlayerCountInterval();
 
+  // mainView and tabs
   const mainView = new WebContentsView({ webPreferences: { webSecurity: false, preload: path.join(__dirname, 'gameview-preload.js') } });
   const startWorldUrl = tabs[0].url, startWorldTitle = tabs[0].title;
+
+  const lcView = new WebContentsView();
+  const lcWorldUrl = tabs[1].url, lcWorldTitle = tabs[1].title;
   mainView.webContents.loadURL(startWorldUrl);
+  lcView.webContents.loadURL(lcWorldUrl);
   mainView.webContents.on('did-finish-load', () => scheduleWindowManagerReflow());
   mainView.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  lcView.webContents.setWindowOpenHandler(({ lcWorldUrl }) => { shell.openExternal(lcWorldUrl); return { action: 'deny' }; });
+
   // Clear history after initial load so back/forward are dead from the start
   mainView.webContents.once('did-finish-load', () => { try { const wc = mainView.webContents; if (wc.navigationHistory?.clear) wc.navigationHistory.clear(); else wc.clearHistory(); } catch(e) {} });
   mainWindow.contentView.addChildView(mainView);
+  mainWindow.contentView.addChildView(lcView);
   primaryViews.push({ id: 'main', view: mainView });
+  primaryViews.push({ id: 'lostcity', view: lcView })
+
   if (appSettings.zoomFactor && appSettings.zoomFactor !== 1) mainView.webContents.once('did-finish-load', () => { try { mainView.webContents.setZoomFactor(appSettings.zoomFactor); } catch (e) {} });
   if (appSettings.tabZoom && appSettings.tabZoom[startWorldUrl]) mainView.webContents.once('did-finish-load', () => { try { mainView.webContents.setZoomFactor(appSettings.tabZoom[startWorldUrl]); } catch (e) {} });
 
