@@ -3,18 +3,10 @@
 LostWayer is a desktop client built with Electron and JavaScript (with node.js integration)for LostCity and LostCityLabs/**LostCitizensScape** (a 2004-2005 and 2006 RSPS, respectively). It wraps the games in a native desktop app and adds a set of quality-of-life tools around it: world switching, an AFK/countdown stopwatch, screenshot capture, notes, content-creator notifications, quick-login accounts, and shortcuts to highscores, guides, and other reference tools.
 
 ## Planned Features
+  * Actually load LostCity now (already done in `LostWay`).
   * Terminal area with a full tty (with `node-pty`).
   * Node.js that can speak with the Electron environment.
 Originally based on 05x Client by Akg, modified by Blackberry to point at LostCitizensScape / Lost Citizens.
-
-- **World switcher** — jump between World 1–3 without leaving the app, with live player counts and latency per world. World 3 is marked **(PVP)** in red.
-- **Highscores, Trading Post, Transparency, Clue Help, World Map, Quest Guides, Skill Guides, Skills Calculator, Bestiary, Item Database** — reference tools open in their own tabs alongside the game, each with an arrow to open it in a separate window instead. Trading Post, Transparency, Bestiary and World Map point at their `lostcitylabs.com` pages.
-- **Stopwatch / AFK timer** — countdown, stopwatch, and AFK-detection modes, with an optional alert sound and a live timer shown right in the window title.
-- **Screenshot capture** — one-key screenshots, auto-sorted into a folder per world, with an optional capture sound.
-- **Notes** — a small persistent scratchpad window.
-- **Creator notifications** — desktop notifications when tracked YouTube creators go live or post a new video.
-- **Quick-login accounts** — store multiple accounts and hop between them with hotkeys.
-- **Collapsible / strip-mode nav panel**, per-tab zoom, and a few other window-management niceties. Individual nav buttons can be hidden from Settings → Appearance.
 
 ## UI
 
