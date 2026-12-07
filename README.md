@@ -23,8 +23,8 @@ The original RuneScape pixel font is still available: Settings → Appearance �
 ## Getting the source
 
 ```
-git clone https://github.com/blackberry2004/LostCityLabsClient.git
-cd LostCityLabsClient
+git clone https://github.com/subjectivelyobjective/LostWayer.git
+cd LostWayer
 npm install
 ```
 
@@ -105,10 +105,6 @@ LostCityLabsClient stores its settings and per-feature data in your OS user-data
 Deleting these resets the app to defaults; nothing under the install directory itself needs to be touched.
 
 Data from earlier builds (named `LostCitizensKit`, e.g. `.lostcitizens-kit-settings.json`) is migrated automatically on first launch by renaming those files and the sounds folder to the names above.
-
-## Contributing
-
-Issues and pull requests are welcome at [blackberry2004/LostCityLabsClient](https://github.com/blackberry2004/LostCityLabsClient). Please avoid committing anything under `node_modules/`, `out/`, or `dist/` — these are already covered by `.gitignore`.
 
 ## License
 
