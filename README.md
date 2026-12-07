@@ -1,10 +1,18 @@
-# LostCityLabsClient
+# Multi-client for LostCity and LostCityLabs with some Automation/Game debug features
 
-LostCityLabsClient is a desktop client built with Electron and JavaScript for **LostCitizensScape**, a private server built on the [LostCityLabs / Lost Citizens](https://www.lostcitylabs.com) codebase. It wraps the game in a native desktop app and adds a set of quality-of-life tools around it: world switching, an AFK/countdown stopwatch, screenshot capture, notes, content-creator notifications, quick-login accounts, and shortcuts to highscores, guides, and other reference tools.
+LostWayer is a desktop client built with Electron and JavaScript (with node.js integration)for LostCity and LostCityLabs/**LostCitizensScape** (a 2004-2005 and 2006 RSPS, respectively). It wraps the games in a native desktop app and adds a set of quality-of-life tools around it: world switching, an AFK/countdown stopwatch, screenshot capture, notes, content-creator notifications, quick-login accounts, and shortcuts to highscores, guides, and other reference tools.
+
+## Planned Features
+Better OCR.
+Automated login.
 
 Originally based on 05x Client by Akg, modified by Blackberry to point at LostCitizensScape / Lost Citizens.
 
 ## Features
+- **New to LostWayer**
+    * Terminal area with a full tty (with `node-pty`).
+    * Node.js that can speak with the Electron environment.
+    * OCR scanning.
 
 - **World switcher** — jump between World 1–3 without leaving the app, with live player counts and latency per world. World 3 is marked **(PVP)** in red.
 - **Highscores, Trading Post, Transparency, Clue Help, World Map, Quest Guides, Skill Guides, Skills Calculator, Bestiary, Item Database** — reference tools open in their own tabs alongside the game, each with an arrow to open it in a separate window instead. Trading Post, Transparency, Bestiary and World Map point at their `lostcitylabs.com` pages.
