@@ -25,7 +25,8 @@
   "dependencies": {
     "electron-log": "^4.4.8",
     "electron-squirrel-startup": "^1.0.1",
-    "electron-window-state": "^5.0.3"
+    "electron-window-state": "^5.0.3",
+    "robotjs": "^0.9.1"
   },
   "devDependencies": {
     "@electron-forge/cli": "^7.6.0",
@@ -59,16 +60,25 @@
       "artifactName": "${productName}-Setup-${version}.${ext}"
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "artifactName": "${productName}-${version}.${ext}",
       "icon": "src/assets/icon.png"
     },
     "mac": {
-      "target": ["dmg", "zip"],
+      "target": [
+        "dmg",
+        "zip"
+      ],
       "icon": "src/assets/icon.icns",
       "category": "public.app-category.utilities",
       "identity": null,
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     }
+  },
+  "allowScripts": {
+    "electron@40.10.6": true,
+    "robotjs@0.9.1": true
   }
 }

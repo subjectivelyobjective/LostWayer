@@ -5,6 +5,10 @@ const path = require('path');
 const fs = require('fs');
 const version = require('../package.json').version;
 
+const LostWay = require('./lostwayer.cjs');
+
+let lwInstance = null;
+
 // Clean zoom steps: 50% to 300% in 5% increments (stored as factors: 0.50, 0.55, ..., 3.00)
 const ZOOM_STEPS = [];
 for (let pct = 50; pct <= 300; pct += 5) {
@@ -535,7 +539,8 @@ let backgroundAlertTriggered = false;
 let backgroundAutoLoop = false;
 let backgroundTimerStartTime = null;
 
-const baseWindowTitle = `LostCityLabsClient by Blackberry v${version}`;
+//const baseWindowTitle = `LostCityLabsClient by Blackberry v${version}`;
+const baseWindowTitle = `Lostwayer by subjectivelyobjective and Blackberry`
 
 // ── World status (latency in titlebar) ──────────────────────────────────────
 let worldStatusInterval = null;
@@ -636,7 +641,7 @@ function updateWindowTitleWithTimer(running, seconds, mode, countdownTime) {
   const latencyStr = lastKnownLatency != null ? `${lastKnownLatency}ms` : '—ms';
   let title = baseWindowTitle;
   if (totalPlayerCount != null) {
-    title += `  |  There are currently ${totalPlayerCount} ${totalPlayerCount === 1 ? 'person' : 'people'} playing!`;
+    title += `  |  ${totalPlayerCount} players (LostCityLabs)!`;
   }
   title += `  |  ${worldTitle}  |  ${latencyStr}`;
   if (running) {
@@ -796,7 +801,25 @@ function initDefaultPackagedSoundPath() {
   } catch (e) { console.log('Error initializing default packaged sound path:', e); }
 }
 
+async function lostwayLoop() {
+
+}
+
 app.whenReady().then(() => {
+  // lostwayer entry point
+  const lostwayerDeps = {
+    "app": app,
+    "log": log,
+    "appSettings": appSettings,
+    "window": mainWindow,
+    "appConfigPath": settingsPath,
+  };
+  let lostway = new LostWay(lostwayerDeps);
+  try {
+    lostway.start();
+    lwInstance = lostway;
+  } catch (e) { console.error('Failed to load LostWay:'. e); }
+
   initDefaultPackagedSoundPath();
   startCreatorPolling(); // background polling for creators
 
@@ -1138,6 +1161,7 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
       const baseInterval = (appSettings.captureInterval || 60) * 1000;
       const minDelay = 10000, maxDelay = Math.max(baseInterval * 3, 300000);
       delay = Math.floor(minDelay + ((Math.random() + Math.random()) / 2) * (maxDelay - minDelay));
+      console.log(`[LostWay] [Adventure Capture] Heartbeat check-in in ${delay} milliseconds.`);
     } else { delay = (appSettings.captureInterval || 60) * 1000; }
     adventureCaptureTimer = setTimeout(() => { captureAdventureScreenshot(); scheduleAdventureCapture(); }, delay);
   }
@@ -1170,6 +1194,7 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
     fs.mkdir(folderPath, { recursive: true }, (err) => {
       if (err) { console.error('Error creating adventure capture folder:', err); return; }
       const buf = Buffer.from(dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64');
+      lwInstance.ingestScreenie(buf, now, filename);
       fs.writeFile(path.join(folderPath, filename), buf, (err) => {
         if (err) console.error('Error saving adventure screenshot:', err);
         else console.log('Adventure screenshot saved:', filename);
