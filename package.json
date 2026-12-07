@@ -1,7 +1,10 @@
 {
-  "name": "lostcitylabsclient",
+  "name": "lostwayer",
   "version": "2.6.0",
-  "author": "Blackberry",
+  "contributors": [
+    "Blackberry <blackberry2004@github.com>",
+    "subjectivelyobjective <subjectivelyobjective@github.com"
+  ],
   "description": "LostWayer Multi-Client (LostCity and LostCityLabs)",
   "license": "GNU General Public License v3.0",
   "repository": {
