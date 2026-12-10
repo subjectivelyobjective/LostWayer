@@ -15,8 +15,8 @@
             <div class="nav-button screenshot-btn" onclick="openSettingsPopup()" title="Settings" id="settings-nav-btn" style="position:relative;">
                 <img src="assets/settings.png" class="nav-icon">
             </div>
-            <div class="nav-button screenshot-btn" onclick="ipcRenderer.send('open-calculator')" title="Calculator">
-                <img src="assets/calculator.png" class="nav-icon">
+            <div class="nav-button screenshot-btn" onclick="ipcRenderer.send('open-ocr')" title="OCR" id ="ocr-nav-btn">
+                <img src="assets/ocr.png" class="nav-icon">
             </div>
         </div>
         <!-- strip toggle moved to header -->
@@ -87,10 +87,11 @@
         function openNav(view) { ipcRenderer.send('switch-nav-view', view); }
         function openExternal(url, title) { ipcRenderer.send('open-external', url, title); }
         function openNotes() { ipcRenderer.invoke('open-notes'); }
+        function openOcr() { ipcRenderer.invoke('open-ocr'); }
 
         // Screenshot functions
         function captureScreenshot() {
-            ipcRenderer.send('capture-screenshot');
+            ipcRenderer.send('open-ocr');
         }
 
         function openScreenshotFolder() {

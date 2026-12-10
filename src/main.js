@@ -3,9 +3,13 @@ const { app, BaseWindow, BrowserWindow, WebContentsView, ipcMain, dialog, shell,
 const log = require('electron-log');
 const path = require('path');
 const fs = require('fs');
+const robot = require('robotjs');
 const version = require('../package.json').version;
 
 const LostWay = require('./lostwayer.cjs');
+
+//width: savedBounds.width || 1100, height: savedBounds.height || 920,
+const DEFAULT_WIDTH = 1920, DEFAULT_HEIGHT = 1600;
 
 let lwInstance = null;
 
@@ -71,9 +75,14 @@ const settingsPath = path.join(process.env.APPDATA || process.env.HOME || '.', '
 let appSettings = {
   mainWindow: { width: 2000, height: 1400, x: null, y: null },
   zoomFactor: 1, tabZoom: {}, externalZoom: {},
-  lastWorld: { url: 'https://www.lostcitylabs.com/play/world-1/', title: 'World 1' },
+  lastWorld: {
+    url: 'https://www.lostcitylabs.com/play/world-1/',
+    title: 'World 1'
+  },
   currentWorld: 'World 1',
-  soundManagerWindow: { width: 450, height: 500 }, notesWindow: { width: 500, height: 600 },
+  soundManagerWindow: { width: 450, height: 500 },
+  notesWindow: { width: 500, height: 600 },
+  ocrWindow: { width: 800, height: 600 },
   screenshotFolder: '', screenshotKeybind: '',
   screenshotSoundEnabled: true, screenshotSoundVolume: 80, screenshotCustomSoundPath: '',
   appFont: 'quill',
@@ -168,6 +177,23 @@ const LOGIN_BUTTON_X = 527;
 const LOGIN_BUTTON_Y = 620;
 const LOGIN_KEY_DELAY_MS = 25;
 
+let loginOCR = async () => {
+  let loginFieldX = -1;
+  let loginFieldY = -1;
+  let loginButtonX = -1;
+  let loginButtonY = -1;
+
+  //const screen = await robot.screen.capture();
+  //const imgBuf = screen.image;
+
+  return {
+    "loginFieldX": loginFieldX,
+    "loginFieldY": loginFieldY,
+    "loginButtonX": loginButtonX,
+    "loginButtonY": loginButtonY
+  };
+};
+
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
 function clickAt(wc, x, y) {
@@ -243,167 +269,167 @@ function registerAccountHotkeys() {
 }
 
 // ── Creators background polling ──────────────────────────────────────────────
-let creatorPollTimer = null;
-let currentNavViewName = 'nav';
+// let creatorPollTimer = null;
+// let currentNavViewName = 'nav';
 
-async function bgCheckChannelLive(channelId) {
-  try {
-    const res = await fetch(`https://www.youtube.com/channel/${channelId}/live`, {
-      redirect: 'follow',
-      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept-Language': 'en-US,en;q=0.9' }
-    });
-    const html = await res.text();
+// async function bgCheckChannelLive(channelId) {
+//   try {
+//     const res = await fetch(`https://www.youtube.com/channel/${channelId}/live`, {
+//       redirect: 'follow',
+//       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', 'Accept-Language': 'en-US,en;q=0.9' }
+//     });
+//     const html = await res.text();
 
-    // Signal 1: final URL after redirect contains watch?v=
-    const finalUrlMatch = res.url.match(/[?&]v=([\w-]{11})/);
-    if (finalUrlMatch) return { isLive: true, liveVideoId: finalUrlMatch[1] };
+//     // Signal 1: final URL after redirect contains watch?v=
+//     const finalUrlMatch = res.url.match(/[?&]v=([\w-]{11})/);
+//     if (finalUrlMatch) return { isLive: true, liveVideoId: finalUrlMatch[1] };
 
-    // Signal 2: canonical URL in page HTML
-    const canonMatch = html.match(/<link rel="canonical" href="[^"]*[?&]v=([\w-]{11})"/);
-    if (canonMatch) return { isLive: true, liveVideoId: canonMatch[1] };
+//     // Signal 2: canonical URL in page HTML
+//     const canonMatch = html.match(/<link rel="canonical" href="[^"]*[?&]v=([\w-]{11})"/);
+//     if (canonMatch) return { isLive: true, liveVideoId: canonMatch[1] };
 
-    // Signal 3: og:url in page HTML
-    const ogMatch = html.match(/<meta property="og:url" content="[^"]*[?&]v=([\w-]{11})"/);
-    if (ogMatch) return { isLive: true, liveVideoId: ogMatch[1] };
+//     // Signal 3: og:url in page HTML
+//     const ogMatch = html.match(/<meta property="og:url" content="[^"]*[?&]v=([\w-]{11})"/);
+//     if (ogMatch) return { isLive: true, liveVideoId: ogMatch[1] };
 
-    // Signal 4: isLiveNow:true in page JSON
-    if (/"isLiveNow"\s*:\s*true/.test(html)) {
-      const vm = html.match(/"videoId"\s*:\s*"([\w-]{11})"/);
-      if (vm) return { isLive: true, liveVideoId: vm[1] };
-    }
+//     // Signal 4: isLiveNow:true in page JSON
+//     if (/"isLiveNow"\s*:\s*true/.test(html)) {
+//       const vm = html.match(/"videoId"\s*:\s*"([\w-]{11})"/);
+//       if (vm) return { isLive: true, liveVideoId: vm[1] };
+//     }
 
-    // Signal 5: hlsManifestUrl present = active HLS stream
-    if (/"hlsManifestUrl"\s*:\s*"/.test(html)) {
-      const vm = html.match(/"videoId"\s*:\s*"([\w-]{11})"/);
-      if (vm) return { isLive: true, liveVideoId: vm[1] };
-    }
+//     // Signal 5: hlsManifestUrl present = active HLS stream
+//     if (/"hlsManifestUrl"\s*:\s*"/.test(html)) {
+//       const vm = html.match(/"videoId"\s*:\s*"([\w-]{11})"/);
+//       if (vm) return { isLive: true, liveVideoId: vm[1] };
+//     }
 
-    // Signal 6: legacy isLive:true pattern
-    const legacy = html.match(/"videoId":"([\w-]{11})"[^}]*"isLive"\s*:\s*true/) ||
-                   html.match(/"isLive"\s*:\s*true[^}]*"videoId":"([\w-]{11})"/);
-    if (legacy) return { isLive: true, liveVideoId: legacy[1] };
+//     // Signal 6: legacy isLive:true pattern
+//     const legacy = html.match(/"videoId":"([\w-]{11})"[^}]*"isLive"\s*:\s*true/) ||
+//                    html.match(/"isLive"\s*:\s*true[^}]*"videoId":"([\w-]{11})"/);
+//     if (legacy) return { isLive: true, liveVideoId: legacy[1] };
 
-    return { isLive: false, liveVideoId: null };
-  } catch { return { isLive: false, liveVideoId: null }; }
-}
+//     return { isLive: false, liveVideoId: null };
+//   } catch { return { isLive: false, liveVideoId: null }; }
+// }
 
-async function bgFetchRSS(channelId) {
-  try {
-    const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, {
-      headers: { 'User-Agent': 'Mozilla/5.0' }
-    });
-    if (!res.ok) return null;
-    const xml = await res.text();
-    const entries = [];
-    const entryRe = /<entry>([\s\S]*?)<\/entry>/g;
-    let m;
-    while ((m = entryRe.exec(xml)) !== null) {
-      const e = m[1];
-      const videoId = (e.match(/<yt:videoId>(.*?)<\/yt:videoId>/) || [])[1];
-      const title   = (e.match(/<title>(.*?)<\/title>/)            || [])[1];
-      const pub     = (e.match(/<published>(.*?)<\/published>/)     || [])[1];
-      const upd     = (e.match(/<updated>(.*?)<\/updated>/)         || [])[1];
-      const thumb   = (e.match(/url="(https:\/\/i\.ytimg[^"]+)"/) || [])[1] || null;
-      if (videoId) entries.push({ videoId, title: title||'', published: pub, updated: upd, thumbnail: thumb });
-    }
-    const nm = xml.match(/<author>\s*<name>(.*?)<\/name>/);
-    return { channelName: nm ? nm[1] : 'Unknown', entries };
-  } catch { return null; }
-}
+// async function bgFetchRSS(channelId) {
+//   try {
+//     const res = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`, {
+//       headers: { 'User-Agent': 'Mozilla/5.0' }
+//     });
+//     if (!res.ok) return null;
+//     const xml = await res.text();
+//     const entries = [];
+//     const entryRe = /<entry>([\s\S]*?)<\/entry>/g;
+//     let m;
+//     while ((m = entryRe.exec(xml)) !== null) {
+//       const e = m[1];
+//       const videoId = (e.match(/<yt:videoId>(.*?)<\/yt:videoId>/) || [])[1];
+//       const title   = (e.match(/<title>(.*?)<\/title>/)            || [])[1];
+//       const pub     = (e.match(/<published>(.*?)<\/published>/)     || [])[1];
+//       const upd     = (e.match(/<updated>(.*?)<\/updated>/)         || [])[1];
+//       const thumb   = (e.match(/url="(https:\/\/i\.ytimg[^"]+)"/) || [])[1] || null;
+//       if (videoId) entries.push({ videoId, title: title||'', published: pub, updated: upd, thumbnail: thumb });
+//     }
+//     const nm = xml.match(/<author>\s*<name>(.*?)<\/name>/);
+//     return { channelName: nm ? nm[1] : 'Unknown', entries };
+//   } catch { return null; }
+// }
 
-function fireCreatorNotif(title, body, videoId) {
-  const { Notification } = require('electron');
-  if (!Notification.isSupported()) return;
-  const notif = new Notification({ title, body: body || '', silent: false });
-  notif.on('click', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); }
-    if (videoId) {
-      const sw = new BrowserWindow({
-        width: 960, height: 600, minWidth: 480, minHeight: 360,
-        title: title || 'Stream', backgroundColor: '#000000',
-        webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true },
-        autoHideMenuBar: true, frame: false,
-      });
-      sw.loadFile(path.join(__dirname, 'youtube-stream.html'), {
-        query: { v: videoId, title: encodeURIComponent(title||''), mode: 'stream', live: '1' }
-      });
-      sw.on('close', () => sw.destroy());
-    }
-  });
-  notif.show();
-}
+// function fireCreatorNotif(title, body, videoId) {
+//   const { Notification } = require('electron');
+//   if (!Notification.isSupported()) return;
+//   const notif = new Notification({ title, body: body || '', silent: false });
+//   notif.on('click', () => {
+//     if (mainWindow && !mainWindow.isDestroyed()) { mainWindow.show(); mainWindow.focus(); }
+//     if (videoId) {
+//       const sw = new BrowserWindow({
+//         width: 960, height: 600, minWidth: 480, minHeight: 360,
+//         title: title || 'Stream', backgroundColor: '#000000',
+//         webPreferences: { nodeIntegration: true, contextIsolation: false, webviewTag: true },
+//         autoHideMenuBar: true, frame: false,
+//       });
+//       sw.loadFile(path.join(__dirname, 'youtube-stream.html'), {
+//         query: { v: videoId, title: encodeURIComponent(title||''), mode: 'stream', live: '1' }
+//       });
+//       sw.on('close', () => sw.destroy());
+//     }
+//   });
+//   notif.show();
+// }
 
-async function pollCreatorsBackground() {
-  const channels = appSettings.creatorChannels;
-  if (!channels || !channels.length) return;
-  const ns = appSettings.creatorNotifSettings || {};
-  for (const ch of channels) {
-    try {
-      const [liveR, rssR] = await Promise.allSettled([
-        bgCheckChannelLive(ch.channelId), bgFetchRSS(ch.channelId)
-      ]);
-      const wasLive = ch.isLive;
-      const prevTopId = ch.entries?.[0]?.videoId;
-      if (liveR.status === 'fulfilled') {
-        const detected = liveR.value.isLive;
-        if (detected) {
-          // Confirmed live — reset strikes, update state immediately
-          ch.isLive = true;
-          ch.liveVideoId = liveR.value.liveVideoId;
-          ch.offlineStrikes = 0;
-        } else if (wasLive) {
-          // Was live, now check returned offline — require 3 consecutive misses
-          // before actually flipping to offline (guards against flaky /live URL checks
-          // on very long streams like 24/7 channels e.g. Lo-fi Girl)
-          ch.offlineStrikes = (ch.offlineStrikes || 0) + 1;
-          if (ch.offlineStrikes >= 3) {
-            ch.isLive = false;
-            ch.liveVideoId = null;
-          }
-          // else: keep ch.isLive=true and ch.liveVideoId intact for this cycle
-        } else {
-          ch.isLive = false;
-          ch.liveVideoId = liveR.value.liveVideoId;
-          ch.offlineStrikes = 0;
-        }
-      }
-      if (rssR.status === 'fulfilled' && rssR.value) {
-        const rss = rssR.value;
-        ch.name = rss.channelName || ch.name;
-        ch.entries = rss.entries;
-        if (ch.isLive && ch.liveVideoId) {
-          const le = rss.entries.find(e => e.videoId === ch.liveVideoId);
-          ch.liveTitle = le?.title || ch.liveTitle || null;
-          ch.liveThumbnail = le?.thumbnail || ch.liveThumbnail || null;
-        }
-      }
-      if (!wasLive && ch.isLive && ch.liveVideoId &&
-          ch.liveVideoId !== ch.lastNotifiedLiveId && ns.notifLive !== false) {
-        ch.lastNotifiedLiveId = ch.liveVideoId;
-        fireCreatorNotif(`🔴 ${ch.name} is LIVE!`, ch.liveTitle||'', ch.liveVideoId);
-      }
-      const newTopId = ch.entries?.[0]?.videoId;
-      // Exclude video IDs that were already notified as a live stream (stream VOD / live start entry)
-      const alreadyNotifiedAsLive = newTopId && newTopId === ch.lastNotifiedLiveId;
-      if (!ch.isLive && newTopId && newTopId !== prevTopId &&
-          prevTopId && !alreadyNotifiedAsLive &&
-          newTopId !== ch.lastNotifiedVideoId && ns.notifVideo !== false) {
-        ch.lastNotifiedVideoId = newTopId;
-        fireCreatorNotif(`📹 New video: ${ch.name}`, ch.entries[0].title||'', newTopId);
-      }
-      ch.lastChecked = Date.now();
-    } catch(e) { log.warn('Creator bg poll:', ch.channelId, e.message); }
-  }
-  saveSettingsDebounced();
-  if (currentNavViewName === 'youtube' && navView && !navView.webContents.isDestroyed())
-    navView.webContents.send('creator-channels-updated', appSettings.creatorChannels);
-}
+// async function pollCreatorsBackground() {
+//   const channels = appSettings.creatorChannels;
+//   if (!channels || !channels.length) return;
+//   const ns = appSettings.creatorNotifSettings || {};
+//   for (const ch of channels) {
+//     try {
+//       const [liveR, rssR] = await Promise.allSettled([
+//         bgCheckChannelLive(ch.channelId), bgFetchRSS(ch.channelId)
+//       ]);
+//       const wasLive = ch.isLive;
+//       const prevTopId = ch.entries?.[0]?.videoId;
+//       if (liveR.status === 'fulfilled') {
+//         const detected = liveR.value.isLive;
+//         if (detected) {
+//           // Confirmed live — reset strikes, update state immediately
+//           ch.isLive = true;
+//           ch.liveVideoId = liveR.value.liveVideoId;
+//           ch.offlineStrikes = 0;
+//         } else if (wasLive) {
+//           // Was live, now check returned offline — require 3 consecutive misses
+//           // before actually flipping to offline (guards against flaky /live URL checks
+//           // on very long streams like 24/7 channels e.g. Lo-fi Girl)
+//           ch.offlineStrikes = (ch.offlineStrikes || 0) + 1;
+//           if (ch.offlineStrikes >= 3) {
+//             ch.isLive = false;
+//             ch.liveVideoId = null;
+//           }
+//           // else: keep ch.isLive=true and ch.liveVideoId intact for this cycle
+//         } else {
+//           ch.isLive = false;
+//           ch.liveVideoId = liveR.value.liveVideoId;
+//           ch.offlineStrikes = 0;
+//         }
+//       }
+//       if (rssR.status === 'fulfilled' && rssR.value) {
+//         const rss = rssR.value;
+//         ch.name = rss.channelName || ch.name;
+//         ch.entries = rss.entries;
+//         if (ch.isLive && ch.liveVideoId) {
+//           const le = rss.entries.find(e => e.videoId === ch.liveVideoId);
+//           ch.liveTitle = le?.title || ch.liveTitle || null;
+//           ch.liveThumbnail = le?.thumbnail || ch.liveThumbnail || null;
+//         }
+//       }
+//       if (!wasLive && ch.isLive && ch.liveVideoId &&
+//           ch.liveVideoId !== ch.lastNotifiedLiveId && ns.notifLive !== false) {
+//         ch.lastNotifiedLiveId = ch.liveVideoId;
+//         fireCreatorNotif(`🔴 ${ch.name} is LIVE!`, ch.liveTitle||'', ch.liveVideoId);
+//       }
+//       const newTopId = ch.entries?.[0]?.videoId;
+//       // Exclude video IDs that were already notified as a live stream (stream VOD / live start entry)
+//       const alreadyNotifiedAsLive = newTopId && newTopId === ch.lastNotifiedLiveId;
+//       if (!ch.isLive && newTopId && newTopId !== prevTopId &&
+//           prevTopId && !alreadyNotifiedAsLive &&
+//           newTopId !== ch.lastNotifiedVideoId && ns.notifVideo !== false) {
+//         ch.lastNotifiedVideoId = newTopId;
+//         fireCreatorNotif(`📹 New video: ${ch.name}`, ch.entries[0].title||'', newTopId);
+//       }
+//       ch.lastChecked = Date.now();
+//     } catch(e) { log.warn('Creator bg poll:', ch.channelId, e.message); }
+//   }
+//   saveSettingsDebounced();
+//   if (currentNavViewName === 'youtube' && navView && !navView.webContents.isDestroyed())
+//     navView.webContents.send('creator-channels-updated', appSettings.creatorChannels);
+// }
 
-function startCreatorPolling() {
-  if (creatorPollTimer) clearInterval(creatorPollTimer);
-  const interval = (appSettings.creatorNotifSettings?.pollIntervalMs) || 300000;
-  creatorPollTimer = setInterval(pollCreatorsBackground, interval);
-}
+// function startCreatorPolling() {
+//   if (creatorPollTimer) clearInterval(creatorPollTimer);
+//   const interval = (appSettings.creatorNotifSettings?.pollIntervalMs) || 300000;
+//   creatorPollTimer = setInterval(pollCreatorsBackground, interval);
+// }
 
 // ── Font injection ────────────────────────────────────────────────────────────
 // Font injection — modern theme font by default, optional classic RuneScape Bold.
@@ -818,19 +844,15 @@ async function lostwayLoop() {
 
 app.whenReady().then(() => {
   // lostwayer entry point
-  const lostwayerDeps = {
-    "app": app,
-    "log": log,
-    "appSettings": appSettings,
-    //"window": mainWindow,
-    "gameView": null,
-    "appConfigPath": settingsPath,
+  let lostwayerDeps = {
+    "app": null,
+    "log": null,
+    "appSettings": null,
+    "window": null,
+    "mainView": null,
+    "appConfigPath": null,
   };
-  let lostway = new LostWay(lostwayerDeps);
-  try {
-    lostway.start();
-    lwInstance = lostway;
-  } catch (e) { console.error('Failed to load LostWay:'. e); }
+  let lostway = new LostWay();
 
   initDefaultPackagedSoundPath();
   startCreatorPolling(); // background polling for creators
@@ -866,6 +888,8 @@ app.whenReady().then(() => {
     log.info('--- NAV PANEL TOGGLE ---');
     log.info('Window bounds:', bounds);
     log.info('Display workArea:', display.workArea);
+
+    lostwayerDeps = log;
 
     const currentNavWidth = navPanelPrevMode === 'strip' ? NAV_PANEL_STRIP_WIDTH : NAV_PANEL_WIDTH;
     if (navPanelCollapsed) {
@@ -934,13 +958,18 @@ app.whenReady().then(() => {
     if (navView && !navView.webContents.isDestroyed()) navView.webContents.send('nav-panel-mode', navPanelMode);
   });
 
+  // lostwayer
+  lostwayerDeps.window = mainWindow;
+  lostwayerDeps.mainView = mainPV;
+
+  // main window setup
   const savedBounds = appSettings.mainWindow || {};
   mainWindow = new BrowserWindow({
     width: savedBounds.width || 1100, height: savedBounds.height || 920,
     x: savedBounds.x != null ? savedBounds.x : undefined,
     y: savedBounds.y != null ? savedBounds.y : undefined,
     icon: path.join(__dirname, 'assets', 'icon.ico'),
-    autoHideMenuBar: true,
+    autoHideMenuBar: false,
     webPreferences: { nodeIntegration: true, contextIsolation: false },
     title: baseWindowTitle
   });
@@ -950,6 +979,11 @@ app.whenReady().then(() => {
     mainWindow.webContents.send('nav-panel-collapsed', navPanelCollapsed);
     scheduleWindowManagerReflow();
   });
+
+  try {
+    lostway.start(lostwayerDeps);
+    lwInstance = lostway;
+  } catch (e) { console.error('Failed to load LostWay:'. e); }
 
   // ── Screenshot IPC ──────────────────────────────────────────────────────────
   ipcMain.handle('select-screenshot-folder', async () => {
@@ -964,9 +998,9 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('get-screenshot-folder', () => getScreenshotFolder());
   ipcMain.on('open-screenshot-folder', () => shell.openPath(getScreenshotFolder()));
-  ipcMain.on('open-calculator', () => {
-    require('child_process').exec('calc.exe', { windowsHide: false });
-  });
+  //ipcMain.on('open-calculator', () => {
+  //  require('child_process').exec('calc.exe', { windowsHide: false });
+  //});
   function takeScreenshot() {
     const mainPV = primaryViews.find(p => p.id === currentTab);
     if (!mainPV || !mainPV.view || !mainPV.view.webContents) return;
@@ -975,7 +1009,7 @@ app.whenReady().then(() => {
     mainPV.view.webContents.send('request-screenshot');
   }
 // Canvas-based screenshot save (from gameview-preload.js canvas capture)
-ipcMain.on('save-screenshot', (event, dataUrl) => {
+ipcMain.on('open-ocr', (event, dataUrl) => {
   if (!dataUrl) return;
   const folder = path.join(getScreenshotFolder(), getCurrentWorldName());
   try { fs.mkdirSync(folder, { recursive: true }); } catch (e) { log.error('Failed to create world screenshot folder:', e); }
@@ -983,7 +1017,8 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
   const filepath = path.join(folder, `screenshot-${timestamp}.png`);
   try {
     fs.writeFileSync(filepath, dataUrl.replace(/^data:image\/png;base64,/, ''), 'base64');
-    log.info('Screenshot saved:', filepath);
+    log.info(`[LostWayer] Attempting to save screenshot (for ocr) to ${filepath}.`);
+    
     // Play screenshot sound if enabled
     if (appSettings.screenshotSoundEnabled !== false) {
       const vol = appSettings.screenshotSoundVolume !== undefined ? appSettings.screenshotSoundVolume : 80;
@@ -1014,7 +1049,16 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
     }
   } catch (e) { log.error('Failed to save screenshot:', e); }
 });
-  ipcMain.on('capture-screenshot', () => takeScreenshot());
+  ipcMain.on('capture-screenshot', () => {
+    takeScreenshot();
+    //lostway
+    if (lwInstance) {
+      lwInstance.ingestClientUrlPngBase64(dataUrl);
+    } else {
+      console.error('no lostwayer instance');
+      log.error('no lostwayer instance');
+    }
+});
 
   let currentScreenshotAccelerator = null;
   function registerScreenshotKeybind(accelerator) {
@@ -1067,6 +1111,10 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
     const acc = (appSettings.accounts || []).find(a => a.id === id);
     if (acc) loginToActiveView(acc);
   });
+
+  //ipcMain.on('open-ocr', () => {
+
+  //});
 
   // ── Settings popup ──────────────────────────────────────────────────────────
   ipcMain.on('open-settings-popup', () => {
@@ -1173,7 +1221,7 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
       const baseInterval = (appSettings.captureInterval || 60) * 1000;
       const minDelay = 10000, maxDelay = Math.max(baseInterval * 3, 300000);
       delay = Math.floor(minDelay + ((Math.random() + Math.random()) / 2) * (maxDelay - minDelay));
-      console.log(`[LostWay] [Adventure Capture] Heartbeat check-in in ${delay} milliseconds.`);
+      lwInstance.log(`[LostWay] [Adventure Capture] Heartbeat check-in in ${delay} milliseconds.`);
     } else { delay = (appSettings.captureInterval || 60) * 1000; }
     adventureCaptureTimer = setTimeout(() => { captureAdventureScreenshot(); scheduleAdventureCapture(); }, delay);
   }
@@ -1243,23 +1291,27 @@ ipcMain.on('save-screenshot', (event, dataUrl) => {
   startPlayerCountInterval();
 
   // mainView and tabs
-  const mainView = new WebContentsView({ webPreferences: { webSecurity: false, preload: path.join(__dirname, 'gameview-preload.js') } });
+  const mainView = new WebContentsView({
+    webPreferences: {
+      webSecurity: false,
+      preload: path.join(__dirname, 'gameview-preload.js') } });
   const startWorldUrl = tabs[0].url, startWorldTitle = tabs[0].title;
 
   const lcView = new WebContentsView();
   const lcWorldUrl = tabs[1].url, lcWorldTitle = tabs[1].title;
+  
   mainView.webContents.loadURL(startWorldUrl);
-  lcView.webContents.loadURL(lcWorldUrl);
+  //lcView.webContents.loadURL(lcWorldUrl);
   mainView.webContents.on('did-finish-load', () => scheduleWindowManagerReflow());
   mainView.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
-  lcView.webContents.setWindowOpenHandler(({ lcWorldUrl }) => { shell.openExternal(lcWorldUrl); return { action: 'deny' }; });
+  //lcView.webContents.setWindowOpenHandler(({ lcWorldUrl }) => { shell.openExternal(lcWorldUrl); return { action: 'deny' }; });
 
   // Clear history after initial load so back/forward are dead from the start
   mainView.webContents.once('did-finish-load', () => { try { const wc = mainView.webContents; if (wc.navigationHistory?.clear) wc.navigationHistory.clear(); else wc.clearHistory(); } catch(e) {} });
   mainWindow.contentView.addChildView(mainView);
   mainWindow.contentView.addChildView(lcView);
   primaryViews.push({ id: 'main', view: mainView });
-  primaryViews.push({ id: 'lostcity', view: lcView })
+  //primaryViews.push({ id: 'lostcity', view: lcView })
 
   if (appSettings.zoomFactor && appSettings.zoomFactor !== 1) mainView.webContents.once('did-finish-load', () => { try { mainView.webContents.setZoomFactor(appSettings.zoomFactor); } catch (e) {} });
   if (appSettings.tabZoom && appSettings.tabZoom[startWorldUrl]) mainView.webContents.once('did-finish-load', () => { try { mainView.webContents.setZoomFactor(appSettings.tabZoom[startWorldUrl]); } catch (e) {} });

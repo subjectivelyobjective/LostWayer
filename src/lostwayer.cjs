@@ -6,41 +6,61 @@ const VISION_LOOP_DELAY = 1500;
 
 class LostWayer {
     // deps from main.js
-    #window = null;
-    #baseApp = null;
-    #baseAppLog = null;
-    #baseAppSettings = null;
+    #deps = {
+        mainWindow: null,
+        app: null,
+        appLog: null,
+        settings: null
+    };
     #baseAppConfigPath = null;
 
     #screen = null;
     #screenTimestamp = 0;
-    #screenBitmap = [];
+    #screenPngBuf = null;
     #screenSize = null;
     #status = false;
 
-    constructor(deps) {
-        if (!deps) {
-            throw new Error("Failed to establish dependencies from base app.");
-            console.error(deps);
-        }
-        this.#baseAppLog = deps.log;
-        this.#baseApp = deps.app;
-        this.#window = deps.window;
-        this.#baseAppSettings = deps.appSettings;
-        this.#baseAppConfigPath = deps.appConfigPath
+    constructor() {
     }
 
     get status() {
         return this.#status;
     }
 
+    takeScreenieOCR() {
+        this.#deps.appLog?.info(`[LostWayer] Attempting to take screenshot for OCR.`);
+        this.#screen = robot.screen.capture();
+    }
+
+    ingestClientUrlPngBase64(url, timestamp = 0) {
+        try {
+            fetch(url).then(response => {
+                if (!response.ok) {
+                    return response.arrayBuffer();
+                } else {
+                    throw new Error(response.status);
+                }
+            }).then(buf => {
+                this.#screenPngBuf = new Uint8Array(buf);
+                if (typeof timestamp === 'number' && timestamp > 0) {
+                    const msg = `ingested screen image at ${timestamp}`;
+                    console.log(msg);
+                    this.#deps?.info(msg);
+                    this.#screenTimestamp = timestamp;
+                }
+            });
+        } catch (e) {
+            console.error(e);
+        }
+    }
+
     // to do: make sure this captures only the game content we care about
     // will only take screenshot if we haven't already in the last VISION_LOOP_DELAY milliseconds
-    gameScreen(save = false) {
+    #gameScreen(save = false) {
         const now = Date.now();
         if (now - this.#screenTimestamp > VISION_LOOP_DELAY) {
             this.#screen = robot.screen.capture();
-            this.#screenBitmap = this.#screen.image;
+            this.#screenPngBuf = this.#screen.image;
             this.#screenTimestamp = now;
             console.log(`[LostWay] Screenie taken. [${now}]`);
         } else {
@@ -53,37 +73,28 @@ class LostWayer {
     }
 
     checkHooks() {
-        if (this.#baseAppLog) {
-            this.#baseAppLog.info("AAAGDGDFGDFGDFGD");
-        } else {
-            console.log("FFDGDFGDF fuck fuck");
-        }
 
-        if (this.#baseApp) {
-            console.log(`[LostWay] Aware of base app,`);
-            console.log(this.#baseApp);
-        }
-
-        if (this.#baseAppSettings) {
-            console.log(`[LostWay] Aware of base app settings,`);
-            console.log(this.#baseAppSettings);
-        }
-
-        if (this.#baseAppConfigPath) {
-            console.log(`[LostWay] Aware of base app settings path,`);
-            console.log(this.#baseAppConfigPath);
-        }
     }
 
-    ingestScreenie(imgBuf, timestamp, filename) {
+    #ingestScreenie(imgBuf, timestamp, filename) {
         this.lastScreenie = Array.from(imgBuf);
-        console.log(`[LostWay] Ingested last adventurer screenie at ${timestamp} in place ${filename}`);
+        console.log(`[LostWayer] Ingested last adventurer screenie at ${timestamp} in place ${filename}`);
     }
 
-    start() {
+    log(message) {
+        if (this.#deps) {
+            console.log(message);
+            return;
+        }
+        this.#deps.appLog(message);
+    }
+
+    start(deps) {
+        this.#deps = deps;
         this.#screenSize = robot.getScreenSize();
-        console.log(`[LostWay] Taking initial screenie to establish vision.`);
-        this.gameScreen();
+        console.log(`[LostWayer] Taking initial screenie to establish vision.`);
+        this.takeScreenieOCR();
+        //this.gameScreen();
 
         //console.log(this.#screenBitmap);
 
